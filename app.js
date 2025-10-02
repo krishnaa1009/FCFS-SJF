@@ -4,34 +4,72 @@ class CPUScheduler {
         this.processCounter = 1;
         this.currentAlgorithm = 'FCFS';
         this.results = [];
+        this.isInitialized = false;
         
-        this.initializeElements();
-        this.bindEvents();
-        this.updateAlgorithmInfo();
+        // Initialize when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => this.init());
+        } else {
+            this.init();
+        }
+    }
+
+    init() {
+        console.log('Initializing CPU Scheduler...');
+        
+        try {
+            this.initializeElements();
+            this.bindEvents();
+            this.updateUI();
+            this.isInitialized = true;
+            console.log('CPU Scheduler initialized successfully');
+        } catch (error) {
+            console.error('Failed to initialize CPU Scheduler:', error);
+        }
     }
 
     initializeElements() {
+        // Input elements
         this.arrivalTimeInput = document.getElementById('arrivalTime');
         this.burstTimeInput = document.getElementById('burstTime');
-        this.addProcessBtn = document.getElementById('addProcess');
+        this.addProcessBtn = document.getElementById('addProcessBtn');
+        
+        // Process list
         this.processItems = document.getElementById('processItems');
+        
+        // Algorithm buttons
         this.fcfsBtn = document.getElementById('fcfsBtn');
         this.sjfBtn = document.getElementById('sjfBtn');
         this.algorithmInfo = document.getElementById('algorithmInfo');
+        
+        // Control buttons
+        this.clearBtn = document.getElementById('clearBtn');
+        this.simulateBtn = document.getElementById('simulateBtn');
+        this.sampleBtn = document.getElementById('sampleBtn');
+        
+        // Results elements
         this.ganttChart = document.getElementById('ganttChart');
         this.timeline = document.getElementById('timeline');
         this.resultsBody = document.getElementById('resultsBody');
         this.averages = document.getElementById('averages');
-        this.clearBtn = document.getElementById('clearBtn');
-        this.simulateBtn = document.getElementById('simulateBtn');
+
+        // Validate all elements exist
+        const requiredElements = [
+            'arrivalTimeInput', 'burstTimeInput', 'addProcessBtn', 'processItems',
+            'fcfsBtn', 'sjfBtn', 'algorithmInfo', 'clearBtn', 'simulateBtn',
+            'sampleBtn', 'ganttChart', 'timeline', 'resultsBody', 'averages'
+        ];
+
+        for (const element of requiredElements) {
+            if (!this[element]) {
+                throw new Error(`Required element ${element} not found`);
+            }
+        }
     }
 
     bindEvents() {
+        // Add process functionality
         this.addProcessBtn.addEventListener('click', () => this.addProcess());
-        this.fcfsBtn.addEventListener('click', () => this.setAlgorithm('FCFS'));
-        this.sjfBtn.addEventListener('click', () => this.setAlgorithm('SJF'));
-        this.clearBtn.addEventListener('click', () => this.clearAll());
-        this.simulateBtn.addEventListener('click', () => this.runSimulation());
         
         // Enter key support for inputs
         this.arrivalTimeInput.addEventListener('keypress', (e) => {
@@ -40,19 +78,71 @@ class CPUScheduler {
         this.burstTimeInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.addProcess();
         });
+
+        // Improved input validation with proper event handling
+        this.burstTimeInput.addEventListener('input', () => {
+            // Allow the input to update naturally, then validate
+            setTimeout(() => this.validateInputs(), 0);
+        });
+        this.arrivalTimeInput.addEventListener('input', () => {
+            // Allow the input to update naturally, then validate
+            setTimeout(() => this.validateInputs(), 0);
+        });
+
+        // Clear input selection on focus for better UX
+        this.arrivalTimeInput.addEventListener('focus', () => {
+            // Small delay to allow natural focus behavior
+            setTimeout(() => this.arrivalTimeInput.select(), 10);
+        });
+        this.burstTimeInput.addEventListener('focus', () => {
+            setTimeout(() => this.burstTimeInput.select(), 10);
+        });
+        
+        // Algorithm selection
+        this.fcfsBtn.addEventListener('click', () => this.setAlgorithm('FCFS'));
+        this.sjfBtn.addEventListener('click', () => this.setAlgorithm('SJF'));
+        
+        // Control buttons
+        this.clearBtn.addEventListener('click', () => this.clearAll());
+        this.simulateBtn.addEventListener('click', () => this.runSimulation());
+        this.sampleBtn.addEventListener('click', () => this.loadSampleData());
+    }
+
+    validateInputs() {
+        const arrivalTimeValue = this.arrivalTimeInput.value.trim();
+        const burstTimeValue = this.burstTimeInput.value.trim();
+        
+        // Allow empty arrival time (defaults to 0)
+        const arrivalTime = arrivalTimeValue === '' ? 0 : parseInt(arrivalTimeValue);
+        const burstTime = parseInt(burstTimeValue);
+        
+        // More flexible validation
+        const isArrivalValid = arrivalTimeValue === '' || (!isNaN(arrivalTime) && arrivalTime >= 0);
+        const isBurstValid = !isNaN(burstTime) && burstTime > 0;
+        
+        const isValid = isArrivalValid && isBurstValid;
+        this.addProcessBtn.disabled = !isValid;
+        
+        return isValid;
     }
 
     addProcess() {
-        const arrivalTime = parseInt(this.arrivalTimeInput.value) || 0;
-        const burstTime = parseInt(this.burstTimeInput.value);
+        const arrivalTimeValue = this.arrivalTimeInput.value.trim();
+        const burstTimeValue = this.burstTimeInput.value.trim();
+        
+        const arrivalTime = arrivalTimeValue === '' ? 0 : parseInt(arrivalTimeValue);
+        const burstTime = parseInt(burstTimeValue);
 
-        if (!burstTime || burstTime <= 0) {
-            this.showAlert('Please enter a valid burst time (greater than 0)');
+        // Validate inputs
+        if (isNaN(arrivalTime) || arrivalTime < 0) {
+            alert('Please enter a valid arrival time (0 or greater)');
+            this.arrivalTimeInput.focus();
             return;
         }
 
-        if (arrivalTime < 0) {
-            this.showAlert('Arrival time cannot be negative');
+        if (isNaN(burstTime) || burstTime <= 0) {
+            alert('Please enter a valid burst time (greater than 0)');
+            this.burstTimeInput.focus();
             return;
         }
 
@@ -65,24 +155,72 @@ class CPUScheduler {
 
         this.processes.push(process);
         this.processCounter++;
-        this.renderProcessList();
+        
+        console.log('Added process:', process);
+        
+        this.updateUI();
         this.clearInputs();
-        this.runSimulation();
+        
+        // Auto-run simulation if we have processes
+        if (this.processes.length > 0) {
+            this.runSimulation();
+        }
     }
 
     removeProcess(id) {
+        console.log('Removing process with id:', id);
         this.processes = this.processes.filter(p => p.id !== id);
+        this.updateUI();
+        
+        // Re-run simulation with remaining processes
+        if (this.processes.length > 0) {
+            this.runSimulation();
+        } else {
+            this.clearResults();
+        }
+    }
+
+    setAlgorithm(algorithm) {
+        console.log('Setting algorithm to:', algorithm);
+        this.currentAlgorithm = algorithm;
+        
+        // Update button states
+        this.fcfsBtn.classList.toggle('active', algorithm === 'FCFS');
+        this.sjfBtn.classList.toggle('active', algorithm === 'SJF');
+        
+        this.updateAlgorithmInfo();
+        
+        // Re-run simulation if we have processes
+        if (this.processes.length > 0) {
+            this.runSimulation();
+        }
+    }
+
+    updateAlgorithmInfo() {
+        const algorithmDescriptions = {
+            'FCFS': 'FCFS executes processes in the order of their arrival time. Simple but may cause convoy effect with long processes.',
+            'SJF': 'SJF executes the shortest available process first. Provides optimal average waiting time but may cause starvation.'
+        };
+        
+        this.algorithmInfo.innerHTML = `<p>${algorithmDescriptions[this.currentAlgorithm]}</p>`;
+    }
+
+    updateUI() {
         this.renderProcessList();
-        this.runSimulation();
+        this.updateSimulateButton();
+    }
+
+    updateSimulateButton() {
+        this.simulateBtn.disabled = this.processes.length === 0;
     }
 
     renderProcessList() {
-        this.processItems.innerHTML = '';
-        
         if (this.processes.length === 0) {
-            this.processItems.innerHTML = '<p style="text-align: center; color: var(--color-text-secondary); padding: 20px;">No processes added yet. Add processes using the form above.</p>';
+            this.processItems.innerHTML = '<div class="empty-state">No processes added yet. Add processes using the form above.</div>';
             return;
         }
+        
+        this.processItems.innerHTML = '';
         
         this.processes.forEach((process, index) => {
             const processItem = document.createElement('div');
@@ -96,64 +234,53 @@ class CPUScheduler {
                         Arrival: ${process.arrivalTime}, Burst: ${process.burstTime}
                     </span>
                 </div>
-                <button class="remove-btn" onclick="scheduler.removeProcess(${process.id})">
+                <button class="remove-btn" data-process-id="${process.id}">
                     Remove
                 </button>
             `;
+            
+            // Add event listener for remove button
+            const removeBtn = processItem.querySelector('.remove-btn');
+            removeBtn.addEventListener('click', () => this.removeProcess(process.id));
             
             this.processItems.appendChild(processItem);
         });
     }
 
-    setAlgorithm(algorithm) {
-        this.currentAlgorithm = algorithm;
-        
-        // Update button states
-        document.querySelectorAll('.algorithm-btn').forEach(btn => {
-            btn.classList.remove('active');
-        });
-        
-        if (algorithm === 'FCFS') {
-            this.fcfsBtn.classList.add('active');
-        } else {
-            this.sjfBtn.classList.add('active');
-        }
-        
-        this.updateAlgorithmInfo();
-        this.runSimulation();
-    }
-
-    updateAlgorithmInfo() {
-        const algorithmDescriptions = {
-            'FCFS': 'Non-preemptive algorithm where processes are executed in order of arrival time. Simple but may cause convoy effect with long processes.',
-            'SJF': 'Non-preemptive algorithm where processes with shortest burst time execute first among available processes. Provides optimal average waiting time.'
-        };
-        
-        this.algorithmInfo.innerHTML = `<p>${algorithmDescriptions[this.currentAlgorithm]}</p>`;
-    }
-
     runSimulation() {
+        console.log('Running simulation with algorithm:', this.currentAlgorithm);
+        
         if (this.processes.length === 0) {
             this.clearResults();
             return;
         }
 
-        let scheduledProcesses;
-        
-        if (this.currentAlgorithm === 'FCFS') {
-            scheduledProcesses = this.scheduleFCFS();
-        } else {
-            scheduledProcesses = this.scheduleSJF();
+        try {
+            let scheduledProcesses;
+            
+            if (this.currentAlgorithm === 'FCFS') {
+                scheduledProcesses = this.scheduleFCFS();
+            } else {
+                scheduledProcesses = this.scheduleSJF();
+            }
+            
+            console.log('Scheduled processes:', scheduledProcesses);
+            
+            this.results = this.calculateMetrics(scheduledProcesses);
+            console.log('Calculated results:', this.results);
+            
+            this.renderGanttChart(this.results);
+            this.renderResults();
+            
+        } catch (error) {
+            console.error('Error during simulation:', error);
+            alert('Error during simulation. Please check your inputs and try again.');
         }
-        
-        this.results = this.calculateTimes(scheduledProcesses);
-        this.renderGanttChart(scheduledProcesses);
-        this.renderResults();
     }
 
     scheduleFCFS() {
         // Sort by arrival time, then by process ID for stability
-        const sorted = [...this.processes].sort((a, b) => {
+        const sortedProcesses = [...this.processes].sort((a, b) => {
             if (a.arrivalTime === b.arrivalTime) {
                 return a.id - b.id;
             }
@@ -163,34 +290,34 @@ class CPUScheduler {
         let currentTime = 0;
         const scheduled = [];
 
-        sorted.forEach(process => {
+        sortedProcesses.forEach(process => {
             const startTime = Math.max(currentTime, process.arrivalTime);
-            const endTime = startTime + process.burstTime;
+            const completionTime = startTime + process.burstTime;
             
             scheduled.push({
                 ...process,
                 startTime: startTime,
-                endTime: endTime
+                completionTime: completionTime
             });
             
-            currentTime = endTime;
+            currentTime = completionTime;
         });
 
         return scheduled;
     }
 
     scheduleSJF() {
-        const processes = [...this.processes];
+        const processesCopy = [...this.processes];
         const scheduled = [];
         let currentTime = 0;
 
-        while (processes.length > 0) {
+        while (processesCopy.length > 0) {
             // Get available processes (arrived by current time)
-            const available = processes.filter(p => p.arrivalTime <= currentTime);
+            const available = processesCopy.filter(p => p.arrivalTime <= currentTime);
             
             if (available.length === 0) {
                 // No process available, jump to next arrival time
-                currentTime = Math.min(...processes.map(p => p.arrivalTime));
+                currentTime = Math.min(...processesCopy.map(p => p.arrivalTime));
                 continue;
             }
 
@@ -210,48 +337,51 @@ class CPUScheduler {
             });
 
             const startTime = Math.max(currentTime, shortest.arrivalTime);
-            const endTime = startTime + shortest.burstTime;
+            const completionTime = startTime + shortest.burstTime;
 
             scheduled.push({
                 ...shortest,
                 startTime: startTime,
-                endTime: endTime
+                completionTime: completionTime
             });
 
-            currentTime = endTime;
-            const index = processes.findIndex(p => p.id === shortest.id);
-            processes.splice(index, 1);
+            currentTime = completionTime;
+            
+            // Remove the scheduled process
+            const index = processesCopy.findIndex(p => p.id === shortest.id);
+            processesCopy.splice(index, 1);
         }
 
         return scheduled;
     }
 
-    calculateTimes(scheduledProcesses) {
+    calculateMetrics(scheduledProcesses) {
         return scheduledProcesses.map(process => {
-            const completionTime = process.endTime;
-            const turnaroundTime = completionTime - process.arrivalTime;
+            const turnaroundTime = process.completionTime - process.arrivalTime;
             const waitingTime = turnaroundTime - process.burstTime;
 
             return {
                 ...process,
-                completionTime: completionTime,
                 turnaroundTime: turnaroundTime,
                 waitingTime: waitingTime
             };
         });
     }
 
-    renderGanttChart(scheduledProcesses) {
+    renderGanttChart(results) {
+        if (results.length === 0) {
+            this.ganttChart.innerHTML = '<div class="empty-chart">Add processes and run simulation to see the Gantt chart</div>';
+            this.timeline.innerHTML = '';
+            return;
+        }
+
+        const maxTime = Math.max(...results.map(p => p.completionTime));
+
         this.ganttChart.innerHTML = '';
         this.timeline.innerHTML = '';
 
-        if (scheduledProcesses.length === 0) return;
-
-        const maxTime = Math.max(...scheduledProcesses.map(p => p.endTime));
-        const chartWidth = this.ganttChart.offsetWidth || 800;
-
-        // Create Gantt bars
-        scheduledProcesses.forEach((process, index) => {
+        // Create Gantt bars with animation
+        results.forEach((process, index) => {
             setTimeout(() => {
                 const row = document.createElement('div');
                 row.className = 'gantt-row';
@@ -259,33 +389,33 @@ class CPUScheduler {
                 const bar = document.createElement('div');
                 bar.className = `gantt-bar process-${(process.id - 1) % 6 + 1}`;
                 
-                const width = (process.burstTime / maxTime) * (chartWidth - 100);
-                const leftOffset = (process.startTime / maxTime) * (chartWidth - 100);
+                const widthPercent = (process.burstTime / maxTime) * 100;
+                const leftPercent = (process.startTime / maxTime) * 100;
                 
-                bar.style.width = `${width}px`;
-                bar.style.marginLeft = `${leftOffset}px`;
-                bar.textContent = `${process.name} (${process.burstTime})`;
+                bar.style.width = `${widthPercent}%`;
+                bar.style.marginLeft = `${leftPercent}%`;
+                bar.textContent = `${process.name}`;
                 
-                // Add hover tooltip
-                bar.title = `${process.name}: Start=${process.startTime}, End=${process.endTime}, Burst=${process.burstTime}`;
+                // Add tooltip
+                bar.title = `${process.name}: Start=${process.startTime}, Duration=${process.burstTime}, End=${process.completionTime}`;
                 
                 row.appendChild(bar);
                 this.ganttChart.appendChild(row);
-            }, index * 200);
+            }, index * 300);
         });
 
-        // Create timeline
+        // Create timeline after all bars are rendered
         setTimeout(() => {
-            this.renderTimeline(maxTime, chartWidth);
-        }, scheduledProcesses.length * 200);
+            this.renderTimeline(maxTime);
+        }, results.length * 300 + 200);
     }
 
-    renderTimeline(maxTime, chartWidth) {
+    renderTimeline(maxTime) {
         const timePoints = new Set([0]);
         
         this.results.forEach(process => {
             timePoints.add(process.startTime);
-            timePoints.add(process.endTime);
+            timePoints.add(process.completionTime);
         });
 
         const sortedTimes = Array.from(timePoints).sort((a, b) => a - b);
@@ -294,9 +424,8 @@ class CPUScheduler {
             const marker = document.createElement('div');
             marker.className = 'timeline-marker';
             
-            const leftOffset = (time / maxTime) * (chartWidth - 100);
-            marker.style.position = 'absolute';
-            marker.style.left = `${leftOffset}px`;
+            const leftPercent = (time / maxTime) * 100;
+            marker.style.left = `${leftPercent}%`;
             
             marker.innerHTML = `
                 <div class="timeline-tick"></div>
@@ -308,8 +437,22 @@ class CPUScheduler {
     }
 
     renderResults() {
+        if (this.results.length === 0) {
+            this.resultsBody.innerHTML = `
+                <tr class="empty-row">
+                    <td colspan="7" style="text-align: center; color: var(--color-text-secondary);">
+                        No results yet. Run simulation to see detailed calculations.
+                    </td>
+                </tr>
+            `;
+            this.averages.innerHTML = '';
+            return;
+        }
+
+        // Clear existing results
         this.resultsBody.innerHTML = '';
         
+        // Add results with animation
         this.results.forEach((process, index) => {
             setTimeout(() => {
                 const row = document.createElement('tr');
@@ -317,6 +460,7 @@ class CPUScheduler {
                     <td><strong>${process.name}</strong></td>
                     <td>${process.arrivalTime}</td>
                     <td>${process.burstTime}</td>
+                    <td>${process.startTime}</td>
                     <td>${process.completionTime}</td>
                     <td>${process.turnaroundTime}</td>
                     <td>${process.waitingTime}</td>
@@ -348,76 +492,91 @@ class CPUScheduler {
     }
 
     clearResults() {
-        this.ganttChart.innerHTML = '<p style="text-align: center; color: var(--color-text-secondary); margin: 40px 0;">Add processes to see the Gantt chart</p>';
+        this.ganttChart.innerHTML = '<div class="empty-chart">Add processes and run simulation to see the Gantt chart</div>';
         this.timeline.innerHTML = '';
-        this.resultsBody.innerHTML = '';
+        this.resultsBody.innerHTML = `
+            <tr class="empty-row">
+                <td colspan="7" style="text-align: center; color: var(--color-text-secondary);">
+                    No results yet. Run simulation to see detailed calculations.
+                </td>
+            </tr>
+        `;
         this.averages.innerHTML = '';
     }
 
     clearInputs() {
         this.arrivalTimeInput.value = '';
         this.burstTimeInput.value = '';
-        this.arrivalTimeInput.focus();
+        this.burstTimeInput.focus();
+        // Trigger validation update
+        setTimeout(() => this.validateInputs(), 0);
     }
 
     clearAll() {
+        console.log('Clearing all data...');
         this.processes = [];
         this.processCounter = 1;
         this.results = [];
-        this.renderProcessList();
+        this.updateUI();
         this.clearResults();
         this.clearInputs();
     }
 
-    showAlert(message) {
-        // Simple alert for now - could be enhanced with custom modal
-        alert(message);
-    }
-
-    // Add sample processes for demonstration
-    addSampleProcesses() {
+    loadSampleData() {
+        console.log('Loading sample data...');
+        
+        // Clear existing data first
+        this.clearAll();
+        
         const sampleProcesses = [
-            { arrival: 0, burst: 5 },
-            { arrival: 1, burst: 3 },
-            { arrival: 2, burst: 8 },
-            { arrival: 3, burst: 6 }
+            { arrival: 0, burst: 3 },
+            { arrival: 1, burst: 1 },
+            { arrival: 2, burst: 4 },
+            { arrival: 3, burst: 2 }
         ];
 
-        sampleProcesses.forEach((sample, index) => {
-            setTimeout(() => {
+        // Add processes sequentially with visual feedback
+        let processIndex = 0;
+        
+        const addNextProcess = () => {
+            if (processIndex < sampleProcesses.length) {
+                const sample = sampleProcesses[processIndex];
                 this.arrivalTimeInput.value = sample.arrival;
                 this.burstTimeInput.value = sample.burst;
                 this.addProcess();
-            }, index * 500 + 500);
-        });
+                processIndex++;
+                
+                // Add next process after a short delay
+                setTimeout(addNextProcess, 400);
+            }
+        };
+        
+        // Start adding processes after a brief delay
+        setTimeout(addNextProcess, 300);
     }
 }
 
-// Initialize the scheduler when DOM is loaded
+// Initialize the scheduler
+let scheduler;
+
 document.addEventListener('DOMContentLoaded', () => {
-    window.scheduler = new CPUScheduler();
-    scheduler.renderProcessList(); // Initialize with empty state
-    scheduler.clearResults(); // Initialize empty results
+    console.log('DOM loaded, initializing scheduler...');
+    scheduler = new CPUScheduler();
 });
 
-// Utility functions for enhanced interactions
+// Expose scheduler globally for debugging
+window.scheduler = scheduler;
+
+// Additional utility functions and event handlers
 document.addEventListener('DOMContentLoaded', () => {
-    // Add pulse animation to simulate button when processes are added
-    const simulateBtn = document.getElementById('simulateBtn');
-    
-    const originalAddProcess = CPUScheduler.prototype.addProcess;
-    CPUScheduler.prototype.addProcess = function() {
-        originalAddProcess.call(this);
-        simulateBtn.classList.add('pulse-animation');
-        setTimeout(() => {
-            simulateBtn.classList.remove('pulse-animation');
-        }, 600);
-    };
     
     // Add keyboard shortcuts
     document.addEventListener('keydown', (e) => {
+        if (!scheduler || !scheduler.isInitialized) return;
+        
+        // Ctrl/Cmd + shortcuts
         if (e.ctrlKey || e.metaKey) {
-            switch(e.key) {
+            switch(e.key.toLowerCase()) {
                 case 'r':
                     e.preventDefault();
                     scheduler.runSimulation();
@@ -428,12 +587,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     break;
                 case 's':
                     e.preventDefault();
-                    scheduler.addSampleProcesses();
+                    scheduler.loadSampleData();
                     break;
             }
         }
         
-        // Switch algorithms with F1/F2
+        // F-key shortcuts for algorithm switching
         if (e.key === 'F1') {
             e.preventDefault();
             scheduler.setAlgorithm('FCFS');
@@ -443,66 +602,38 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
     
-    // Enhanced hover effects for Gantt bars
-    document.addEventListener('mouseover', (e) => {
-        if (e.target.classList.contains('gantt-bar')) {
-            e.target.style.transform = 'scale(1.02)';
-            e.target.style.zIndex = '10';
-        }
-    });
-    
-    document.addEventListener('mouseout', (e) => {
-        if (e.target.classList.contains('gantt-bar')) {
-            e.target.style.transform = 'scale(1)';
-            e.target.style.zIndex = '1';
+    // Add enhanced interactions
+    document.addEventListener('click', (e) => {
+        // Add pulse animation to simulate button after adding processes
+        if (e.target && e.target.id === 'addProcessBtn') {
+            const simulateBtn = document.getElementById('simulateBtn');
+            if (simulateBtn && !simulateBtn.disabled) {
+                simulateBtn.classList.add('pulse-animation');
+                setTimeout(() => {
+                    simulateBtn.classList.remove('pulse-animation');
+                }, 600);
+            }
         }
     });
 
-    // Add helpful tooltips and instructions
-    const addBtn = document.getElementById('addProcess');
-    addBtn.title = 'Add a new process to the scheduling queue';
-    
-    const fcfsBtn = document.getElementById('fcfsBtn');
-    fcfsBtn.title = 'First Come First Serve - processes execute in arrival order';
-    
-    const sjfBtn = document.getElementById('sjfBtn');
-    sjfBtn.title = 'Shortest Job First - shortest processes execute first';
-    
-    const simulateBtn = document.getElementById('simulateBtn');
-    simulateBtn.title = 'Run the simulation with current processes and algorithm';
-    
-    const clearBtn = document.getElementById('clearBtn');
-    clearBtn.title = 'Clear all processes and start over';
+    // Enhanced tooltips for better UX
+    setTimeout(() => {
+        const elements = [
+            { id: 'addProcessBtn', tooltip: 'Add a new process to the scheduling queue (Enter key works too)' },
+            { id: 'fcfsBtn', tooltip: 'First Come First Serve - processes execute in arrival order (F1)' },
+            { id: 'sjfBtn', tooltip: 'Shortest Job First - shortest available process executes first (F2)' },
+            { id: 'simulateBtn', tooltip: 'Run the simulation with current processes and selected algorithm (Ctrl+R)' },
+            { id: 'clearBtn', tooltip: 'Clear all processes and start over (Ctrl+K)' },
+            { id: 'sampleBtn', tooltip: 'Load sample process data for demonstration (Ctrl+S)' }
+        ];
+
+        elements.forEach(({ id, tooltip }) => {
+            const element = document.getElementById(id);
+            if (element) {
+                element.title = tooltip;
+            }
+        });
+    }, 1000);
 });
 
-// Performance monitoring and optimization
-class PerformanceMonitor {
-    static startTimer(label) {
-        console.time(label);
-    }
-    
-    static endTimer(label) {
-        console.timeEnd(label);
-    }
-    
-    static logSchedulingMetrics(results) {
-        if (results.length === 0) return;
-        
-        const avgTurnaround = results.reduce((sum, p) => sum + p.turnaroundTime, 0) / results.length;
-        const avgWaiting = results.reduce((sum, p) => sum + p.waitingTime, 0) / results.length;
-        const totalTime = Math.max(...results.map(p => p.completionTime));
-        
-        console.log('Scheduling Metrics:', {
-            processes: results.length,
-            avgTurnaround: avgTurnaround.toFixed(2),
-            avgWaiting: avgWaiting.toFixed(2),
-            totalTime: totalTime,
-            cpuUtilization: ((results.reduce((sum, p) => sum + p.burstTime, 0) / totalTime) * 100).toFixed(2) + '%'
-        });
-    }
-}
-
-// Export for potential testing or extensions
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { CPUScheduler, PerformanceMonitor };
-}
+console.log('CPU Scheduler app.js loaded successfully');

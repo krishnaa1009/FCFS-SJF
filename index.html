@@ -22,21 +22,21 @@
                 <div class="process-form">
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="arrivalTime">Arrival Time</label>
-                            <input type="number" id="arrivalTime" min="0" placeholder="0">
+                            <label for="arrivalTime" class="form-label">Arrival Time</label>
+                            <input type="number" id="arrivalTime" class="form-control" min="0" step="1" placeholder="0" value="0">
                         </div>
                         <div class="form-group">
-                            <label for="burstTime">Burst Time</label>
-                            <input type="number" id="burstTime" min="1" placeholder="1">
+                            <label for="burstTime" class="form-label">Burst Time</label>
+                            <input type="number" id="burstTime" class="form-control" min="1" step="1" placeholder="1" value="">
                         </div>
-                        <button type="button" id="addProcess" class="btn btn-primary">Add Process</button>
+                        <button type="button" id="addProcessBtn" class="btn btn--primary">Add Process</button>
                     </div>
                 </div>
                 
-                <div class="process-list" id="processList">
-                    <h3>Processes</h3>
+                <div class="process-list">
+                    <h3>Process Queue</h3>
                     <div class="process-items" id="processItems">
-                        <!-- Dynamic process items will be added here -->
+                        <div class="empty-state">No processes added yet. Add processes using the form above.</div>
                     </div>
                 </div>
             </section>
@@ -55,8 +55,15 @@
                     </button>
                 </div>
                 <div class="algorithm-info" id="algorithmInfo">
-                    <p>Non-preemptive algorithm where processes are executed in order of arrival time</p>
+                    <p>FCFS executes processes in the order of their arrival time. Simple but may cause convoy effect.</p>
                 </div>
+            </section>
+
+            <!-- Control Buttons -->
+            <section class="controls">
+                <button class="btn btn--secondary" id="clearBtn">Clear All</button>
+                <button class="btn btn--primary" id="simulateBtn" disabled>Run Simulation</button>
+                <button class="btn btn--outline" id="sampleBtn">Load Sample Data</button>
             </section>
 
             <!-- Gantt Chart Section -->
@@ -64,43 +71,40 @@
                 <h2>Gantt Chart</h2>
                 <div class="gantt-container" id="ganttContainer">
                     <div class="gantt-chart" id="ganttChart">
-                        <!-- Gantt chart will be generated here -->
+                        <div class="empty-chart">Add processes and run simulation to see the Gantt chart</div>
                     </div>
-                    <div class="timeline" id="timeline">
-                        <!-- Timeline will be generated here -->
-                    </div>
+                    <div class="timeline" id="timeline"></div>
                 </div>
             </section>
 
             <!-- Results Section -->
             <section class="results-section card">
-                <h2>Results</h2>
+                <h2>Calculation Results</h2>
                 <div class="results-table-container">
-                    <table class="results-table" id="resultsTable">
+                    <table class="results-table">
                         <thead>
                             <tr>
                                 <th>Process</th>
                                 <th>Arrival Time</th>
                                 <th>Burst Time</th>
+                                <th>Start Time</th>
                                 <th>Completion Time</th>
                                 <th>Turnaround Time</th>
                                 <th>Waiting Time</th>
                             </tr>
                         </thead>
                         <tbody id="resultsBody">
-                            <!-- Results will be populated here -->
+                            <tr class="empty-row">
+                                <td colspan="7" style="text-align: center; color: var(--color-text-secondary);">
+                                    No results yet. Run simulation to see detailed calculations.
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="averages" id="averages">
                     <!-- Average calculations will be shown here -->
                 </div>
-            </section>
-
-            <!-- Control Buttons -->
-            <section class="controls">
-                <button class="btn btn-secondary" id="clearBtn">Clear All</button>
-                <button class="btn btn-primary" id="simulateBtn">Run Simulation</button>
             </section>
         </main>
     </div>
